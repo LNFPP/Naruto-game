@@ -57,12 +57,15 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease \
-            -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/android-overrides/release.keystore \
-            -Pandroid.injected.signing.store.password=narutofighter \
-            -Pandroid.injected.signing.key.alias=narutofighter \
-            -Pandroid.injected.signing.key.password=narutofighter
-          cp app/build/outputs/apk/release/app-release.apk $GITHUB_WORKSPACE/NarutoFighter.apk
+          ./gradlew assembleRelease
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          IN=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$BT/zipalign" -f -p 4 "$IN" aligned.apk
+          "$BT/apksigner" sign --ks $GITHUB_WORKSPACE/android-overrides/release.keystore \
+            --ks-pass pass:narutofighter --ks-key-alias narutofighter --key-pass pass:narutofighter \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --out $GITHUB_WORKSPACE/NarutoFighter.apk aligned.apk
+          "$BT/apksigner" verify --verbose $GITHUB_WORKSPACE/NarutoFighter.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
