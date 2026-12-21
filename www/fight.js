@@ -680,12 +680,13 @@ export class Fight {
         break;
       }
       case 'lunge': {
-        const clipName = a.fx === 'none' ? (id === 'dynamicentry' ? 'flykick' : 'palms') : 'lunge';
+        const clipName = a.fx === 'none' ? (id === 'dynamicentry' ? 'flykick' : 'palms') : a.fx === 'chidori' ? 'chidori' : 'lunge';
         f.play(clipName, 'lunge');
         let item = null;
         if (a.fx === 'rasengan' || a.fx === 'chidori') { item = this.fx.spawn(a.fx, f.pos, 5); sfx(a.fx === 'chidori' ? 'electric' : 'spiral'); }
         else sfx('whooshBig');
-        f.lungeInfo = { target: t, speed: a.fx === 'chidori' ? 24 : 18, maxT: (a.range || 8) / 18 + 0.15, t: 0, a, item, dmg: this.abilityDamage(f, a, a.fx === 'none' ? 'tai' : 'nin'), struck: false };
+        const ch = a.fx === 'chidori', spd = ch ? 32 : 18, wind = ch ? 0.32 : 0;
+        f.lungeInfo = { target: t, speed: spd, windup: wind, maxT: wind + (a.range || 8) / spd + 0.15, t: 0, a, item, dmg: this.abilityDamage(f, a, a.fx === 'none' ? 'tai' : 'nin'), struck: false };
         break;
       }
       case 'spin': {
@@ -716,6 +717,13 @@ export class Fight {
         } else this.floatText(t, 'MISS', '#aaaaaa');
       }
     }
+  }
+  onLungeLaunch(f) {
+    sfx('whooshBig'); sfx('electric');
+    const p = V().copy(f.pos).setY(0.15);
+    this.magic.puff(p, 18, 1.4, 0.8, 0xbbbbbb, 0.9); this.magic.burst(V().copy(f.pos).setY(1), 'lightning', 40, 9, 0.2, 0.5, 2);
+    if (f === this.player) this.shake = Math.max(this.shake, 0.18);
+    if (f === this.player) this.ai.react('melee');
   }
   endLunge(f) { const L = f.lungeInfo; if (L && L.item && L.item.active) this.fx.release(L.item); f.lungeInfo = null; }
   spawnProjectile(f, t, a, from, dir, dmg, delay) {

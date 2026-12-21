@@ -135,13 +135,15 @@ export const CLIPS = {
   // ---- specials ----
   spin: clip(0.9, [[0, G2({})], [0.15, G2({ lift: -0.25, knL: [1.2, 0, 0], knR: [1.2, 0, 0], hipL: [-0.8, 0, 0], hipR: [-0.6, 0, 0] })], [0.35, G2({ yaw: Math.PI, hipR: [0, 0, -1.5], hipL: [0, 0, 1.4], knR: [0.1, 0, 0], knL: [0.1, 0, 0], lift: 0.35, shL: [0, 0, 1.3], shR: [0, 0, -1.3] })], [0.6, G2({ yaw: TAU, hipR: [0, 0, -1.5], hipL: [0, 0, 1.4], lift: 0.3, shL: [0, 0, 1.3], shR: [0, 0, -1.3] })], [0.9, G2({ yaw: TAU })]], { a: [0.3, 0.7], limbs: ['footL', 'footR'], dmg: 1, lunge: 1, snd: 'whooshBig', knock: 5 }),
   lunge: clip(0.5, [[0, G2({ shR: [-1.6, 0, -0.1], elR: [0, 0, 0], spine: [0.4, 0.3, 0], lift: -0.15, hipL: [-0.9, 0, 0], knL: [0.9, 0, 0], hipR: [0.6, 0, 0] })], [0.5, G2({ shR: [-1.6, 0, -0.1], elR: [0, 0, 0], spine: [0.4, 0.3, 0], lift: -0.15 })]], { a: [0, 1], limbs: ['handR'], dmg: 1, lunge: 0 }),
+  // Chidori: crouch and charge with the hand low, then launch body-first with the arm spearing out
+  chidori: clip(1.6, [[0, G2({ shR: [0.55, 0, -0.35], elR: [-0.35, 0, 0], wrR: [0.3, 0, 0], shL: [-0.7, 0, 0.75], elL: [-1.3, 0, 0], spine: [0.5, 0.55, 0], head: [-0.2, -0.4, 0], lift: -0.32, hipL: [-1.1, 0, 0.1], knL: [1.4, 0, 0], hipR: [0.35, 0, -0.1], knR: [1.1, 0, 0] })], [0.3, G2({ shR: [0.7, 0, -0.4], elR: [-0.25, 0, 0], wrR: [0.3, 0, 0], shL: [-0.75, 0, 0.8], elL: [-1.35, 0, 0], spine: [0.6, 0.6, 0], head: [-0.3, -0.45, 0], lift: -0.4, hipL: [-1.25, 0, 0.1], knL: [1.6, 0, 0], hipR: [0.4, 0, -0.1], knR: [1.3, 0, 0] })], [0.4, G2({ shR: [-1.62, 0, -0.04], elR: [0, 0, 0], wrR: [0, 0, 0], shL: [0.95, 0, 0.55], elL: [-0.2, 0, 0], spine: [0.8, 0.12, 0], head: [-0.55, -0.1, 0], lift: 0.32, hipL: [-1.2, 0, 0], knL: [1.5, 0, 0], hipR: [0.75, 0, 0], knR: [0.5, 0, 0], ftR: [0.6, 0, 0] })], [1.6, G2({ shR: [-1.62, 0, -0.04], elR: [0, 0, 0], shL: [1.0, 0, 0.6], elL: [-0.15, 0, 0], spine: [0.8, 0.12, 0], head: [-0.55, -0.1, 0], lift: 0.3, hipL: [-1.1, 0, 0], knL: [1.4, 0, 0], hipR: [0.8, 0, 0], knR: [0.45, 0, 0], ftR: [0.6, 0, 0] })]], { a: [0, 1], limbs: ['handR'], dmg: 1, lunge: 0 }),
   flykick: clip(0.5, [[0, G2({ hipR: [-1.5, 0, 0], knR: [0, 0, 0], hipL: [0.3, 0, 0], knL: [1.8, 0, 0], spine: [-0.3, 0, 0], lift: 0.4 })], [0.5, G2({ hipR: [-1.5, 0, 0], knR: [0, 0, 0], hipL: [0.3, 0, 0], knL: [1.8, 0, 0], spine: [-0.3, 0, 0], lift: 0.4 })]], { a: [0, 1], limbs: ['footR'], dmg: 1, lunge: 0 }),
   palms: clip(0.9, [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8].map((t, i) => [t, G2(i % 2 ? { shL: [-1.55, 0, 0], elL: [0, 0, 0], spine: [0.15, -0.3, 0], lift: -0.2 } : { shR: [-1.55, 0, 0], elR: [0, 0, 0], spine: [0.15, 0.3, 0], lift: -0.2 })]).concat([[0.9, G2({})]]), { a: [0.05, 0.85], limbs: ['handL', 'handR'], dmg: 1, lunge: 2, multi: 0.1 }),
   // ninja tool throw
   throw: clip(0.34, [[0, G2({})], [0.09, G2({ shR: [-2.6, 0, -0.35], elR: [-1.4, 0, 0], spine: [0, 0.45, 0], head: [0, -0.2, 0] })], [0.17, G2({ shR: [-1.35, 0, -0.05], elR: [-0.05, 0, 0], spine: [0.15, -0.35, 0], head: [0, 0.3, 0], fwd: 0.06 })], [0.34, G2({})]]),
-  // hand signs (1s)
-  signs: clip(1.0, [[0, G2({})], [0.15, P({ shL: [-1.1, 0, -0.5], elL: [-1.5, 0, 0], shR: [-1.1, 0, 0.5], elR: [-1.5, 0, 0], spine: [0.1, 0, 0], lift: -0.06, knL: [0.3, 0, 0], knR: [0.3, 0, 0], hipL: [-0.2, 0, 0.1], hipR: [-0.1, 0, -0.1] })], [0.35, P({ shL: [-1.2, 0, -0.6], elL: [-1.8, 0, 0], shR: [-1.2, 0, 0.6], elR: [-1.8, 0, 0], spine: [0.1, 0, 0], lift: -0.06 })], [0.55, P({ shL: [-1.0, 0, -0.4], elL: [-1.4, 0, 0], shR: [-1.0, 0, 0.4], elR: [-1.4, 0, 0], spine: [0.12, 0, 0], lift: -0.06 })], [0.8, P({ shL: [-1.3, 0, -0.55], elL: [-1.9, 0, 0], shR: [-1.3, 0, 0.55], elR: [-1.9, 0, 0], spine: [0.05, 0, 0], lift: -0.06 })], [1.0, P({ shL: [-1.3, 0, -0.55], elL: [-1.9, 0, 0], shR: [-1.3, 0, 0.55], elR: [-1.9, 0, 0] })]]),
-  cast: clip(0.4, [[0, P({ shR: [-1.55, 0, 0], elR: [0, 0, 0], shL: [-1.5, 0, 0.2], elL: [-0.3, 0, 0], spine: [0.05, 0.2, 0], hipL: [-0.5, 0, 0], knL: [0.6, 0, 0], hipR: [0.3, 0, 0], knR: [0.4, 0, 0], lift: -0.1 })], [0.4, G2({})]]),
+  // hand signs (0.6s)
+  signs: clip(0.6, [[0, G2({})], [0.09, P({ shL: [-1.1, 0, -0.5], elL: [-1.5, 0, 0], shR: [-1.1, 0, 0.5], elR: [-1.5, 0, 0], spine: [0.1, 0, 0], lift: -0.06, knL: [0.3, 0, 0], knR: [0.3, 0, 0], hipL: [-0.2, 0, 0.1], hipR: [-0.1, 0, -0.1] })], [0.21, P({ shL: [-1.2, 0, -0.6], elL: [-1.8, 0, 0], shR: [-1.2, 0, 0.6], elR: [-1.8, 0, 0], spine: [0.1, 0, 0], lift: -0.06 })], [0.33, P({ shL: [-1.0, 0, -0.4], elL: [-1.4, 0, 0], shR: [-1.0, 0, 0.4], elR: [-1.4, 0, 0], spine: [0.12, 0, 0], lift: -0.06 })], [0.48, P({ shL: [-1.3, 0, -0.55], elL: [-1.9, 0, 0], shR: [-1.3, 0, 0.55], elR: [-1.9, 0, 0], spine: [0.05, 0, 0], lift: -0.06 })], [0.6, P({ shL: [-1.3, 0, -0.55], elL: [-1.9, 0, 0], shR: [-1.3, 0, 0.55], elR: [-1.9, 0, 0] })]]),
+  cast: clip(0.3, [[0, P({ shR: [-1.55, 0, 0], elR: [0, 0, 0], shL: [-1.5, 0, 0.2], elL: [-0.3, 0, 0], spine: [0.05, 0.2, 0], hipL: [-0.5, 0, 0], knL: [0.6, 0, 0], hipR: [0.3, 0, 0], knR: [0.4, 0, 0], lift: -0.1 })], [0.3, G2({})]]),
   powerup: clip(0.8, [[0, G2({})], [0.25, P({ shL: [0.3, 0, 0.9], elL: [-1.6, 0, 0], shR: [0.3, 0, -0.9], elR: [-1.6, 0, 0], lift: -0.25, knL: [0.9, 0, 0], knR: [0.9, 0, 0], hipL: [-0.5, 0, 0.35], hipR: [-0.5, 0, -0.35], spine: [0.35, 0, 0] })], [0.6, P({ shL: [0, 0, 1.6], elL: [-0.3, 0, 0], shR: [0, 0, -1.6], elR: [-0.3, 0, 0], spine: [-0.3, 0, 0], head: [-0.3, 0, 0], lift: 0.05 })], [0.8, G2({})]]),
   // ---- defense / movement ----
   roll: clip(0.62, [[0, P({ lift: -0.3, spine: [0.6, 0, 0], knL: [1.5, 0, 0], knR: [1.5, 0, 0], hipL: [-1.4, 0, 0], hipR: [-1.4, 0, 0], shL: [-1, 0, 0.2], shR: [-1, 0, -0.2], elL: [-1.5, 0, 0], elR: [-1.5, 0, 0] })], [0.45, P({ flip: TAU, lift: -0.45, ...TUCK })], [0.62, P({ flip: TAU, ...GUARD })]]),
@@ -685,12 +687,16 @@ export class Fighter {
         if (L) {
           L.t += dt;
           const tgt = L.target;
+          if (L.windup && L.t < L.windup) { this.yaw = Math.atan2(tgt.pos.x - this.pos.x, tgt.pos.z - this.pos.z); }
+          else {
+          if (L.windup && !L.launched) { L.launched = true; game?.onLungeLaunch?.(this); }
           const to = this._tmp.set(tgt.pos.x - this.pos.x, 0, tgt.pos.z - this.pos.z);
           const d = to.length();
           this.yaw = Math.atan2(to.x, to.z);
           if (d > 1.1 && L.t < L.maxT) { to.normalize(); moveX += to.x * L.speed; moveZ += to.z * L.speed; }
           else if (!L.struck) { L.struck = true; L.endT = L.t + 0.25; }
           if (L.struck && L.t > L.endT) { game?.endLunge(this); this.endAction(); }
+          }
         } else this.endAction();
       } else if (this.state === 'stun') {
         if (this.ct > c.dur) this.ct = 0;
