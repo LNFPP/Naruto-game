@@ -180,7 +180,7 @@ export class Fight {
     this.applyShadowSetting();
     this.ai = new NpcAI(this, this.npc, this.player);
     this.projectiles = []; this.pending = []; this.cooldowns = new Map(); this.walls = []; this.domes = []; this.slowmo = 0;
-    this.camYaw = 0; this.camPitch = 0.22; this.lockMode = game.settings.lockMode || 'toggle'; this.lock = game.settings.lockStart !== false; this.lockFlash = 0; this.autoPitch = 0.22;
+    this.camYaw = 0; this.camPitch = 0.22; this.lockMode = game.settings.lockMode || 'toggle'; this.lock = game.settings.lockStart !== false; this.lockT = null; this.flickArmed = true; this.flickMouse = 0; this.lockFlash = 0; this.autoPitch = 0.22;
     this.paused = false; this.wheelOpen = false; this.over = false; this.endT = 0;
     this.rollHold = 0; this.startT = 1.6;
     this.initHands();
@@ -254,7 +254,8 @@ export class Fight {
     // --- player input ---
     let intent = { x: 0, z: 0 };
     const [mdx, mdy] = consumeMouse();
-    this.updateLockInput();
+    this.updateLockInput(mdx);
+    const LT = this.lockTarget();
     if (!this.over && this.startT <= 0) {
       const fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw);
       const mvx = fx * -inp.ly + -fz * inp.lx, mvz = fz * -inp.ly + fx * inp.lx;
@@ -265,7 +266,7 @@ export class Fight {
         if (this.rollHold < 0.28) P.tryRoll(tmpA.set(mvx, 0, mvz));
         this.rollHold = 0;
       }
-      if (this.lock && !intent.sprint) intent.face = Math.atan2(N.pos.x - P.pos.x, N.pos.z - P.pos.z);
+      if (this.lock && !intent.sprint) intent.face = Math.atan2(LT.pos.x - P.pos.x, LT.pos.z - P.pos.z);
       if (inp.pressed.punch) P.tryMelee('punch', this);
       if (inp.pressed.kick) P.tryMelee('kick', this);
       if (P.noChakra) { P.noChakra = false; this.toast(`Not enough chakra (attacks cost ${P.meleeCost()})`); sfx('error'); }
@@ -292,8 +293,8 @@ export class Fight {
     if (!this.lock) { this.camYaw -= (inp.mx * 2.6 * dt + mdx * 0.0035) * sens; this.camPitch += (inp.my * 1.6 * dt + mdy * 0.0025) * sens; }
     else {
       // locked: camera frames both fighters; pitch rises when close so the target stays in view
-      const dd = Math.hypot(N.pos.x - P.pos.x, N.pos.z - P.pos.z);
-      this.autoPitch = 0.14 + Math.max(0, 5 - dd) * 0.045 + Math.max(0, N.pos.y - P.pos.y) * 0.08;
+      const dd = Math.hypot(LT.pos.x - P.pos.x, LT.pos.z - P.pos.z);
+      this.autoPitch = 0.14 + Math.max(0, 5 - dd) * 0.045 + Math.max(0, LT.pos.y - P.pos.y) * 0.08;
       this.camPitch += (this.autoPitch - this.camPitch) * Math.min(1, dt * 3) + (inp.my * 0.6 * dt + mdy * 0.001) * sens;
     }
     this.camPitch = Math.max(-0.15, Math.min(0.9, this.camPitch));
@@ -331,26 +332,64 @@ export class Fight {
     this.updateHUD(dt);
   }
 
-  // ===== target lock =====
-  canLock() { const P = this.player, N = this.npc; return N.state !== 'ko' && P.pos.distanceTo(N.pos) < LOCK_RANGE; }
+  // ===== target lock (Elden Ring style: lock on, flick the right stick to switch targets) =====
+  lockValid(e) { return !!e && (e === this.npc ? e.state !== 'ko' : e.active && e.hp > 0) && this.player.pos.distanceTo(e.pos) < LOCK_RANGE; }
+  lockCandidates() { return [this.npc, ...this.summonsOf(this.npc)].filter(e => this.lockValid(e)); }
+  lockTarget() { return this.lock && this.lockValid(this.lockT) ? this.lockT : this.npc; }
+  aimY(e) { return e === this.npc || !e.def ? e.pos.y + 1.15 : e.pos.y + 0.45 * (e.def.size || 1); }
+  // screen-space x of a target (-1 left .. 1 right) and whether it's in front of the camera
+  screenX(e) { tmpA.set(e.pos.x, this.aimY(e), e.pos.z).project(this.game.camera); return tmpA.z < 1 ? tmpA.x : (tmpA.x < 0 ? -3 : 3); }
+  canLock() { return this.lockCandidates().length > 0; }
+  // lock onto whatever is nearest the middle of the screen (the enemy shinobi wins ties)
+  pickLock() {
+    let best = null, bs = 1e9;
+    for (const e of this.lockCandidates()) { const sx = Math.abs(this.screenX(e)) + (e === this.npc ? -0.15 : 0); if (sx < bs) { bs = sx; best = e; } }
+    return best;
+  }
   setLock(on, quiet) {
     if (on && !this.canLock()) { if (!quiet) { this.toast('No target in range'); sfx('error'); } on = false; }
     if (on === this.lock) return;
     this.lock = on;
-    if (on) { this.lockFlash = 1; if (!quiet) sfx('blip'); }
-    else if (!quiet) sfx('move');
+    if (on) { this.lockT = this.pickLock(); this.lockFlash = 1; if (!quiet) sfx('blip'); }
+    else { this.lockT = null; if (!quiet) sfx('move'); }
   }
-  updateLockInput() {
-    if (this.over) { this.lock = false; return; }
+  // switch to the next target on the left (dir -1) or right (dir 1); dir 0 = cycle to the right and wrap
+  switchLock(dir) {
+    const list = this.lockCandidates(); if (list.length < 2) return false;
+    const cur = this.lockTarget(), cx = this.screenX(cur);
+    const others = list.filter(e => e !== cur).map(e => [e, this.screenX(e)]);
+    let pick = null;
+    if (dir) { let bd = 1e9; for (const [e, x] of others) { const d = (x - cx) * dir; if (d > 0.001 && d < bd) { bd = d; pick = e; } } }
+    else { others.sort((a, b) => a[1] - b[1]); pick = (others.find(o => o[1] > cx) || others[0])[0]; }
+    if (!pick) return false;
+    this.lockT = pick; this.lockFlash = 1; sfx('blip');
+    return true;
+  }
+  updateLockInput(mdx = 0) {
+    if (this.over) { this.lock = false; this.lockT = null; return; }
     if (this.lockMode === 'hold') { if (inp.down.lock !== this.lock) this.setLock(inp.down.lock, !inp.pressed.lock && !inp.released.lock); }
     else if (inp.pressed.lock) this.setLock(!this.lock);
-    // lock breaks if the target gets too far away
-    if (this.lock && !this.canLock()) { this.lock = false; this.toast('Target lost'); sfx('move'); }
+    if (this.lock) {
+      // right-stick flick (arrow keys count too): switch once per flick, re-arm when the stick returns to center
+      const mx = inp.mx;
+      if (this.flickArmed && Math.abs(mx) > 0.65) { this.flickArmed = false; this.switchLock(Math.sign(mx)); }
+      else if (Math.abs(mx) < 0.3) this.flickArmed = true;
+      // mouse flick: a quick sideways swipe
+      this.flickMouse = this.flickMouse * 0.8 + mdx;
+      if (Math.abs(this.flickMouse) > 140) { this.switchLock(Math.sign(this.flickMouse)); this.flickMouse = 0; }
+      if (inp.pressed.lockNext) this.switchLock(0);
+      // target beaten or dispelled: jump to the next enemy
+      if (!this.lockValid(this.lockT)) {
+        const nx = this.pickLock();
+        if (nx) { this.lockT = nx; this.lockFlash = 1; }
+        else { this.lock = false; this.lockT = null; this.toast('Target lost'); sfx('move'); }
+      }
+    } else { this.flickArmed = true; this.flickMouse = 0; }
   }
-  // who the player's jutsu aim at: the locked target, or the enemy if it's within ~35° of where you face
+  // what the player's jutsu and tools aim at: the locked target, or the enemy if it's within ~35° of where you face
   aimTarget(f) {
     if (f !== this.player) return this.player;
-    if (this.lock) return this.npc;
+    if (this.lock) return this.lockTarget();
     const N = this.npc, dx = N.pos.x - f.pos.x, dz = N.pos.z - f.pos.z;
     if (Math.hypot(dx, dz) > LOCK_RANGE) return null;
     return Math.abs(angDiff(Math.atan2(dx, dz), f.yaw)) < 0.6 ? N : null;
@@ -375,10 +414,10 @@ export class Fight {
     if (!show && el.className) el.className = '';
   }
   updateReticle(dt) {
-    const r = this.el.reticle, N = this.npc, P = this.player;
+    const r = this.el.reticle, P = this.player, N = this.lock ? this.lockTarget() : this.npc;
     const soft = !this.lock && !this.over && this.aimTarget(P);
     if ((!this.lock && !soft) || N.state === 'ko') { r.className = ''; return; }
-    tmpA.set(N.pos.x, N.pos.y + 1.2, N.pos.z).project(this.game.camera);
+    tmpA.set(N.pos.x, this.aimY(N) + 0.05, N.pos.z).project(this.game.camera);
     if (tmpA.z > 1 || Math.abs(tmpA.x) > 1.1 || Math.abs(tmpA.y) > 1.1) { r.className = ''; return; }
     const d = P.pos.distanceTo(N.pos);
     if (this.lockFlash > 0) this.lockFlash = Math.max(0, this.lockFlash - dt * 4);
@@ -388,7 +427,7 @@ export class Fight {
 
   // ===== camera =====
   updateCamera(dt) {
-    const cam = this.game.camera, P = this.player, N = this.npc;
+    const cam = this.game.camera, P = this.player, N = this.lockTarget();
     if (this.lock) {
       const want = Math.atan2(N.pos.x - P.pos.x, N.pos.z - P.pos.z);
       let dd = want - this.camYaw; while (dd > Math.PI) dd -= Math.PI * 2; while (dd < -Math.PI) dd += Math.PI * 2;
@@ -554,7 +593,7 @@ export class Fight {
     const needsSigns = ['nin', 'gen', 'clan', 'summon'].includes(a.type) && a.kind !== 'buff' || (a.type === 'dojutsu' && a.kind !== 'buff');
     if (needsSigns && !(a.type === 'clan' && a.kind === 'lunge' && a.clan === 'hyuga')) {
       f.play('signs', 'signs'); sfx('sign');
-      if (this.aimTarget(f)) f.yaw = Math.atan2(this.opponentOf(f).pos.x - f.pos.x, this.opponentOf(f).pos.z - f.pos.z);
+      { const am = this.aimTarget(f); if (am) f.yaw = Math.atan2(am.pos.x - f.pos.x, am.pos.z - f.pos.z); }
       f.castElem = elemOf(a);
       const handP = V(); f.root.updateMatrixWorld(true); f.handR.getWorldPosition(handP);
       this.magic.light(handP, f.castElem, 3.5, 1.0, () => f.state === 'signs' ? f.handR.getWorldPosition(V()) : null);
@@ -574,7 +613,8 @@ export class Fight {
     if (f.state === 'ko' || this.over) return;
     f.castInfo = null;
     const aimed = this.aimTarget(f); // null = player unlocked and not facing the enemy: fire straight ahead
-    if (aimed) { const toT = tmpA.set(t.pos.x - f.pos.x, 0, t.pos.z - f.pos.z); f.yaw = Math.atan2(toT.x, toT.z); }
+    if (aimed) { const toT = tmpA.set(aimed.pos.x - f.pos.x, 0, aimed.pos.z - f.pos.z); f.yaw = Math.atan2(toT.x, toT.z); }
+    const atSummon = aimed && aimed !== t; // locked onto an enemy summon: aim straight at it, no homing on the shinobi
     switch (a.kind) {
       case 'proj': {
         f.play('cast', 'cast');
@@ -583,9 +623,9 @@ export class Fight {
         const n = a.count || 1;
         for (let i = 0; i < n; i++) {
           const ang = f.yaw + (n > 1 ? (i - (n - 1) / 2) * (a.spread || 0.15) : 0);
-          const aim = aimed ? V().set(t.pos.x, t.pos.y + 1.1, t.pos.z).sub(from).normalize() : V(0, -0.02, 0);
+          const aim = aimed ? V().set(aimed.pos.x, this.aimY(aimed), aimed.pos.z).sub(from).normalize() : V(0, -0.02, 0);
           const dir = V().set(Math.sin(ang), aim.y, Math.cos(ang)).normalize();
-          this.spawnProjectile(f, t, aimed ? a : { ...a, homing: 0 }, from, dir, this.abilityDamage(f, a) / Math.sqrt(n), i * 0.06);
+          this.spawnProjectile(f, t, aimed && !atSummon ? a : { ...a, homing: 0 }, from, dir, this.abilityDamage(f, a) / Math.sqrt(n), i * 0.06);
         }
         sfx({ fire: 'fire', bigfire: 'fire', wind: 'wind', water: 'water', dragon: 'water', rasenshuriken: 'spiral', cannon: 'electric', wooddragon: 'boom', kunai: 'whoosh', shuriken: 'whoosh' }[a.fx] || 'whoosh');
         break;
@@ -593,8 +633,8 @@ export class Fight {
       case 'gaze': {
         f.play('cast', 'cast');
         const from = V().set(f.pos.x, f.pos.y + 1.6, f.pos.z);
-        const dir = aimed ? V().set(t.pos.x, t.pos.y + 1.2, t.pos.z).sub(from).normalize() : f.fwd(V()).clone();
-        this.spawnProjectile(f, t, { ...a, speed: 30, radius: 0.5, homing: aimed ? 6 : 0 }, from, dir, a.effect === 'bind' || a.effect === 'burn' ? this.abilityDamage(f, a) * 0.6 : 0, 0);
+        const dir = aimed ? V().set(aimed.pos.x, this.aimY(aimed), aimed.pos.z).sub(from).normalize() : f.fwd(V()).clone();
+        this.spawnProjectile(f, t, { ...a, speed: 30, radius: 0.5, homing: aimed && !atSummon ? 6 : 0 }, from, dir, a.effect === 'bind' || a.effect === 'burn' ? this.abilityDamage(f, a) * 0.6 : 0, 0);
         sfx(a.fx === 'blackfire' ? 'fire' : 'gen');
         break;
       }
@@ -686,7 +726,7 @@ export class Fight {
         if (a.fx === 'rasengan' || a.fx === 'chidori') { item = this.fx.spawn(a.fx, f.pos, 5); sfx(a.fx === 'chidori' ? 'electric' : 'spiral'); }
         else sfx('whooshBig');
         const ch = a.fx === 'chidori', spd = ch ? 32 : 18, wind = ch ? 0.32 : 0;
-        f.lungeInfo = { target: t, speed: spd, windup: wind, maxT: wind + (a.range || 8) / spd + 0.15, t: 0, a, item, dmg: this.abilityDamage(f, a, a.fx === 'none' ? 'tai' : 'nin'), struck: false };
+        f.lungeInfo = { target: atSummon ? aimed : t, speed: spd, windup: wind, maxT: wind + (a.range || 8) / spd + 0.15, t: 0, a, item, dmg: this.abilityDamage(f, a, a.fx === 'none' ? 'tai' : 'nin'), struck: false };
         break;
       }
       case 'spin': {
@@ -711,7 +751,10 @@ export class Fight {
         L.applied = true;
         const t = L.target; const d = t.pos.distanceTo(f.pos);
         if (t === this.npc) this.ai.react('melee');
-        if (d < 1.9) {
+        if (t.def) { // lunged at a summon
+          if (d < 1.9 && t.active) { this.damageSummon(t, L.dmg, f); const c = V().copy(t.pos).setY(this.aimY(t)), el = elemOf(L.a); this.magic.burst(c, el === 'steel' ? 'spark' : el, 40, 9, 0.25, 0.6, 3); this.shake = 0.2; }
+          else this.floatText(f, 'MISS', '#aaaaaa');
+        } else if (d < 1.9) {
           const hit = this.applyDamage(t, L.dmg, f, { knock: 7, at: V().copy(t.pos).setY(1.2) });
           if (hit === 'hit') { const c = V().copy(t.pos).setY(1.1), el = elemOf(L.a); this.fx.burst('explosion', c, 1.4, 0.35, L.a.fx === 'chidori' ? 0xaad8ff : L.a.fx === 'rasengan' ? 0x66ccff : 0xffffff); this.magic.burst(c, el === 'steel' ? 'spark' : el, 50, 10, 0.25, 0.6, 3); this.magic.light(c, el, 8, 0.4); this.shake = 0.3; }
         } else this.floatText(t, 'MISS', '#aaaaaa');
@@ -951,14 +994,14 @@ export class Fight {
     if (!T || !(f.tools[id] > 0)) { if (f === this.player) { this.toast(`Out of ${T ? T.name.toLowerCase() : 'tools'}`); sfx('error'); } return false; }
     if (!f.tryThrow(this)) return false;
     f.tools[id]--; if (f === this.player) this._toolT = 0;
-    const t = this.opponentOf(f), aimed = this.aimTarget(f);
-    if (aimed) f.yaw = Math.atan2(t.pos.x - f.pos.x, t.pos.z - f.pos.z);
+    const t = this.opponentOf(f), aimed = this.aimTarget(f), atSummon = aimed && aimed !== t;
+    if (aimed) f.yaw = Math.atan2(aimed.pos.x - f.pos.x, aimed.pos.z - f.pos.z);
     f.root.updateMatrixWorld(true);
     const from = V().copy(f.pos).setY(f.pos.y + 1.45).addScaledVector(f.fwd(V()), 0.4);
-    const n = T.count || 1, a = { ...T, kind: 'tool', group: 1, homing: aimed ? (T.homing || 0.6) : 0 };
+    const n = T.count || 1, a = { ...T, kind: 'tool', group: 1, homing: aimed && !atSummon ? (T.homing || 0.6) : 0 };
     for (let i = 0; i < n; i++) {
       const ang = f.yaw + (n > 1 ? (i - (n - 1) / 2) * (T.spread || 0.12) : 0);
-      const aimY = aimed ? V().set(t.pos.x, t.pos.y + 1.15, t.pos.z).sub(from).normalize().y : -0.03;
+      const aimY = aimed ? V().set(aimed.pos.x, this.aimY(aimed), aimed.pos.z).sub(from).normalize().y : -0.03;
       this.spawnProjectile(f, t, a, from, V().set(Math.sin(ang), aimY, Math.cos(ang)).normalize(), T.dmg * (1 + f.rating('tai') * 0.04), 0.1 + i * 0.04);
     }
     sfx('whoosh');

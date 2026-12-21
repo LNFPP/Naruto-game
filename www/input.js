@@ -1,6 +1,6 @@
 // ===== Unified input: Xbox controller (Gamepad API), keyboard + mouse, touch =====
 // Fight actions are remappable (saved in settings). Menu actions are fixed.
-const ACTIONS = ['jump', 'roll', 'punch', 'kick', 'block', 'dash', 'castL', 'castR', 'cycleL', 'cycleR', 'swap', 'wheel', 'pause', 'lock', 'tool', 'toolNext',
+const ACTIONS = ['jump', 'roll', 'punch', 'kick', 'block', 'dash', 'castL', 'castR', 'cycleL', 'cycleR', 'swap', 'wheel', 'pause', 'lock', 'lockNext', 'tool', 'toolNext',
   'up', 'down', 'left', 'right', 'confirm', 'back', 'tabL', 'tabR'];
 export const inp = {
   mx: 0, my: 0, lx: 0, ly: 0, mouseDX: 0, mouseDY: 0,
@@ -29,11 +29,12 @@ export const FIGHT_ACTIONS = [
   { id: 'cycleR', name: 'Switch right-hand jutsu', info: 'Quick-swap the right hand to your next favorite jutsu (only when your right hand is empty).' },
   { id: 'wheel', name: 'Jutsu wheel (equip hands)', info: 'Stops time and lists all your jutsu. Highlight one and press the left-hand button to put it in your left hand, or the right-hand button for your right hand, like Skyrim\'s favorites menu. With a weapon equipped only the left hand is free.' },
   { id: 'swap', name: 'Swap weapon', info: 'Cycle through fists and the weapons you own: Ninja Sword, Bo Staff, Twin Kunai, Executioner\'s Blade.' },
-  { id: 'lock', name: 'Target lock', info: 'Locks onto the enemy (within 30 m): a red reticle marks them, the camera keeps you both in frame, you strafe around them, and every jutsu aims at them. Turns red-orange when in melee range. Breaks if they get too far. Unlocked: free camera; jutsu fly where you face unless the enemy is roughly in front (white aim ring), and close swings snap toward them. Toggle or hold — set in Settings.' },
+  { id: 'lock', name: 'Target lock', info: 'Flick the right stick left or right to switch targets, e.g. onto a summoned animal. Locks onto the enemy (within 30 m): a red reticle marks them, the camera keeps you both in frame, you strafe around them, and every jutsu aims at them. Turns red-orange when in melee range. Breaks if they get too far. Unlocked: free camera; jutsu fly where you face unless the enemy is roughly in front (white aim ring), and close swings snap toward them. Toggle or hold — set in Settings.' },
+  { id: 'lockNext', name: 'Switch lock target', info: 'While locked on, switches the lock to the next enemy, such as their summoned animal. On a controller, flick the right stick left or right to switch to the target on that side (like Elden Ring). With a mouse, flick it sideways. If your locked target is beaten or dispelled, the lock jumps to the next enemy.' },
   { id: 'pause', name: 'Pause', info: 'Pause menu: resume, settings, controls, forfeit.' },
 ];
-const DEF_KEY = { tool: ['KeyG'], toolNext: ['KeyH'], jump: ['Space'], roll: ['ShiftLeft'], punch: ['KeyJ'], kick: ['KeyK'], block: ['KeyL'], dash: ['KeyE'], castL: ['KeyQ'], castR: ['KeyF'], cycleL: ['KeyZ'], cycleR: ['KeyC'], swap: ['KeyY'], wheel: ['Tab'], pause: ['Escape'], lock: ['KeyT'] };
-const DEF_PAD = { castR: [7], castL: [6], punch: [5], kick: [2], block: [4], roll: [1], jump: [0], dash: [10], swap: [3], cycleL: [14], cycleR: [15], tool: [12], toolNext: [13], wheel: [8], pause: [9], lock: [11] };
+const DEF_KEY = { tool: ['KeyG'], toolNext: ['KeyH'], jump: ['Space'], roll: ['ShiftLeft'], punch: ['KeyJ'], kick: ['KeyK'], block: ['KeyL'], dash: ['KeyE'], castL: ['KeyQ'], castR: ['KeyF'], cycleL: ['KeyZ'], cycleR: ['KeyC'], swap: ['KeyY'], wheel: ['Tab'], pause: ['Escape'], lock: ['KeyT'], lockNext: ['KeyR'] };
+const DEF_PAD = { castR: [7], castL: [6], punch: [5], kick: [2], block: [4], roll: [1], jump: [0], dash: [10], swap: [3], cycleL: [14], cycleR: [15], tool: [12], toolNext: [13], wheel: [8], pause: [9], lock: [11], lockNext: [] };
 export const BIND_VERSION = 2;
 const MENU_KEY = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], confirm: ['Enter', 'Space'], back: ['Escape', 'Backspace'], tabL: ['BracketLeft', 'KeyQ'], tabR: ['BracketRight', 'KeyE'] };
 const MENU_PAD = { up: [12], down: [13], left: [14], right: [15], confirm: [0], back: [1], tabL: [4], tabR: [5] };
