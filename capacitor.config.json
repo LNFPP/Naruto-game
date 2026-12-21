@@ -1,0 +1,6 @@
+{
+  "appId": "com.lnfpp.narutofighter",
+  "appName": "Naruto Fighter",
+  "webDir": "www",
+  "android": { "backgroundColor": "#000000" }
+}

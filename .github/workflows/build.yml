@@ -1,0 +1,92 @@
+name: Build APK and web version
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Stamp version (1.0.<build number>) and repo name
+        run: |
+          VER="1.0.${{ github.run_number }}"
+          echo "VER=$VER" >> $GITHUB_ENV
+          sed -i "s/export const GAME_VERSION = '[^']*'/export const GAME_VERSION = '$VER'/" www/data.js
+          sed -i "s/export const GH_USER = '[^']*'/export const GH_USER = '${{ github.repository_owner }}'/" www/data.js
+          sed -i "s/export const GH_REPO = '[^']*'/export const GH_REPO = '${{ github.event.repository.name }}'/" www/data.js
+          grep -n "GAME_VERSION\|GH_USER\|GH_REPO" www/data.js
+
+      - name: Install Capacitor
+        run: npm install
+
+      - name: Create Android project
+        run: |
+          npx cap add android
+          # landscape only
+          sed -i 's/<activity/<activity android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
+          # full-screen activity
+          cp android-overrides/MainActivity.java android/app/src/main/java/com/lnfpp/narutofighter/MainActivity.java
+          # version numbers so each build installs as an update
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"$VER\"/" android/app/build.gradle
+          npx cap sync android
+
+      - name: Build signed APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/android-overrides/release.keystore \
+            -Pandroid.injected.signing.store.password=narutofighter \
+            -Pandroid.injected.signing.key.alias=narutofighter \
+            -Pandroid.injected.signing.key.password=narutofighter
+          cp app/build/outputs/apk/release/app-release.apk $GITHUB_WORKSPACE/NarutoFighter.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VER }}
+          name: Naruto Fighter ${{ env.VER }}
+          body: |
+            Install on Android: download **NarutoFighter.apk** below.
+            One-click link that always gets the newest build:
+            https://github.com/${{ github.repository }}/releases/latest/download/NarutoFighter.apk
+          files: NarutoFighter.apk
+          make_latest: true
+
+      - name: Upload web build for Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: www
+
+  pages:
+    needs: apk
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
