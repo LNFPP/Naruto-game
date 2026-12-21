@@ -6,13 +6,13 @@ Personal 3rd-person arena ninja fighter. Runs in the browser and as an Android a
 
 Works on any Android phone: install, open, enter the access code once.
 
-**https://github.com/LNFPP/naruto-fighter/releases/latest/download/NarutoFighter.apk**
+**https://github.com/LNFPP/Naruto-game/releases/latest/download/NarutoFighter.apk**
 
 Open that link on your phone, then open the downloaded file. The first time, Android will ask you to allow installs from Chrome (or your Files app). Every new build installs over the old one and keeps your saves. The **Update game** button in the main menu opens the same link.
 
 ## Play in the browser
 
-**https://lnfpp.github.io/naruto-fighter/**
+**https://lnfpp.github.io/Naruto-game/**
 
 ## Access code
 

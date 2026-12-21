@@ -2,7 +2,7 @@
 export const GAME_VERSION = '1.0.0';
 // Change GH_USER / GH_REPO if your GitHub repo has a different name.
 export const GH_USER = 'LNFPP';
-export const GH_REPO = 'naruto-fighter';
+export const GH_REPO = 'Naruto-game';
 export const UPDATE_URL = `https://github.com/${GH_USER}/${GH_REPO}/releases/latest/download/NarutoFighter.apk`;
 export const RELEASES_API = `https://api.github.com/repos/${GH_USER}/${GH_REPO}/releases/latest`;
 
