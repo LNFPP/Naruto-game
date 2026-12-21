@@ -804,7 +804,7 @@ export class Fight {
       if (hitSummon) { this.damageSummon(hitSummon, Math.max(p.dmg, 4), p.f, p.pos.clone()); this.impact(p); this.fx.release(p.it); this.projectiles.splice(i, 1); continue; }
       // NPC reads incoming projectile
       const t = p.t, dist = tmpB.set(t.pos.x, t.pos.y + 1, t.pos.z).distanceTo(p.pos);
-      if (!p.read && t === this.npc && dist < 7.5) { p.read = true; this.ai.react('projectile', p.a); }
+      if (!p.read && t === this.npc && dist < 9.5) { p.read = true; this.ai.react('projectile', p.a); }
       const r = Math.hypot(p.pos.x, p.pos.z);
       let explode = false;
       if (!p.dodged && dist < p.radius + 0.45 && t.state !== 'ko') {
@@ -1271,6 +1271,7 @@ function buffList(f) {
 export function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 // ---------- NPC AI: thinks on 0-10 rolls ----------
+const NPC_MOVE = 0.8;
 class NpcAI {
   constructor(fight, me, foe) {
     this.fight = fight; this.me = me; this.foe = foe;
@@ -1281,7 +1282,14 @@ class NpcAI {
     this.tai = Math.min(10, s.tai / 10); this.nin = Math.min(10, s.nin / 10); this.gen = Math.min(10, s.gen / 10);
   }
   // dodge threshold: tai 10 -> attacker needs >= 8 to hit
-  react(kind, a, at) {
+  // the NPC needs a moment to read what you're doing before it can respond
+  react(kind, a, at, now) {
+    if (!now) {
+      if (kind === 'jutsu') return;
+      const delay = kind === 'melee' ? rnd(0.12, 0.22) : rnd(0.1, 0.18);
+      (this.pending || (this.pending = [])).push({ kind, a, at: at ? at.clone() : null, t: delay });
+      return;
+    }
     const me = this.me, foe = this.foe;
     if (me.state === 'ko' || me.stunned()) return;
     if (this.lostT > 0) return; // lost in smoke: can't read anything
@@ -1324,7 +1332,7 @@ class NpcAI {
     const side = tmpB.set(-away.z, 0, away.x).multiplyScalar(Math.random() < 0.5 ? 1 : -1);
     if (Math.random() < 0.5 || kind === 'projectile' || kind === 'jutsu') me.tryRoll(side.clone().addScaledVector(away, kind === 'projectile' ? 0.2 : 0.7));
     else me.tryDash(away.clone().addScaledVector(side, 0.4));
-    this.state = 'retreat'; this.t = rnd(0.5, 0.9); this.radius = rnd(6, 8);
+    this.state = 'retreat'; this.t = rnd(0.8, 1.4); this.radius = rnd(6, 8);
   }
   pickAbility(filter) {
     const owned = this.me.ch.owned.filter(id => ABILITIES[id] && filter(ABILITIES[id]) && !this.fight.canCast(this.me, id));
@@ -1337,6 +1345,13 @@ class NpcAI {
     const face = Math.atan2(to.x, to.z);
     const intent = { x: 0, z: 0, face };
     if (me.state === 'ko' || foe.state === 'ko') return { x: 0, z: 0 };
+    if (this.pending && this.pending.length) for (let i = this.pending.length - 1; i >= 0; i--) { const q = this.pending[i]; q.t -= dt; if (q.t <= 0) { this.pending.splice(i, 1); this.react(q.kind, q.a, q.at, true); } }
+    const out = this.decide(dt, me, foe, to, d, face, intent);
+    // moves a bit slower than you (80% speed) and only sprints from far away
+    if (out) { out.x *= NPC_MOVE; out.z *= NPC_MOVE; if (out.sprint && d < 10) out.sprint = false; }
+    return out;
+  }
+  decide(dt, me, foe, to, d, face, intent) {
     this.t -= dt;
     // blinded by a smoke bomb: wander and swing at nothing
     if (this.lostT > 0) {
@@ -1376,19 +1391,20 @@ class NpcAI {
           const r = roll10() / 10;
           const rangedId = this.pickAbility(a => RANGED_KINDS.has(a.kind) || (a.kind === 'lunge'));
           if (r < pMelee || !rangedId) { this.state = 'approach'; this.comboLeft = 1 + Math.floor(Math.random() * (2 + this.tai / 3)); this.t = 3; }
-          else { this.state = 'widen'; this.plan = rangedId; this.radius = ABILITIES[rangedId].kind === 'lunge' ? 7 : rnd(10, 13); this.t = rnd(1.0, 2.0); }
+          else { this.state = 'widen'; this.plan = rangedId; this.radius = ABILITIES[rangedId].kind === 'lunge' ? 7 : rnd(10, 13); this.t = rnd(1.4, 2.6); }
         }
         break;
       }
       case 'approach': {
         if (this.fight.wallBetween(me.pos, foe.pos)) { const s = this.strafeDir; intent.x = -to.z * s + to.x * 0.2; intent.z = to.x * s + to.z * 0.2; break; } // go around mud walls
-        if (d > 1.35) { intent.x = to.x; intent.z = to.z; intent.sprint = d > 7; }
+        if (d > 1.35) { intent.x = to.x; intent.z = to.z; intent.sprint = d > 7; this.hesitate = rnd(0.2, 0.45); }
+        else if ((this.hesitate -= dt) > 0) { intent.x = to.x * 0.15; intent.z = to.z * 0.15; }
         else {
           // melee: punch, kick, or a taijutsu move
           const tai = this.pickAbility(a => a.kind === 'spin');
           if (tai && Math.random() < 0.15) this.fight.tryCast(me, tai);
           else if (me.tryMelee(Math.random() < 0.4 ? 'kick' : 'punch', this.fight)) this.comboLeft--;
-          else if (me.state === 'attack' && this.comboLeft > 0 && me.ct > me.clip.dur * 0.4 && !me.queued) { me.queued = Math.random() < 0.4 ? 'kick' : 'punch'; this.comboLeft--; }
+          else if (me.state === 'attack' && this.comboLeft > 0 && me.ct > me.clip.dur * 0.6 && !me.queued && Math.random() < dt * 6) { me.queued = Math.random() < 0.4 ? 'kick' : 'punch'; this.comboLeft--; }
           if (me.noChakra) { me.noChakra = false; this.comboLeft = 0; }
           if (this.comboLeft <= 0 && !me.busy) { this.state = 'think'; this.t = rnd(1, 5); this.radius = rnd(3, 4.5); if (Math.random() < 0.35) { me.tryRoll(tmpA.set(-to.x, 0, -to.z)); } }
         }
